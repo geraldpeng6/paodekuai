@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bubble 卡牌游戏</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .card {
+            width: 60px;
+            height: 84px;
+            background: linear-gradient(135deg, #fff 0%, #f0f0f0 100%);
+            border: 2px solid #333;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: bold;
+            box-shadow: 2px 2px 8px rgba(0,0,0,0.2);
+            transition: transform 0.3s;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        .card.red {
+            color: #dc2626;
+        }
+        .card.black {
+            color: #1f2937;
+        }
+        .player-area {
+            background: linear-gradient(180deg, #065f46 0%, #047857 100%);
+            border-radius: 16px;
+            padding: 20px;
+            min-height: 150px;
+        }
+        .banker-area {
+            background: linear-gradient(180deg, #7c2d12 0%, #9a3412 100%);
+        }
+        .bubble-result {
+            animation: pulse 1s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        .bet-button {
+            transition: all 0.2s;
+        }
+        .bet-button:hover {
+            transform: scale(1.05);
+        }
+        .bet-button.selected {
+            ring: 4px;
+            ring-color: #fbbf24;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-emerald-900 to-emerald-700 min-h-screen">
+    <div id="app" class="container mx-auto px-4 py-8">
+        <!-- 开始界面 -->
+        <div id="start-screen" class="flex flex-col items-center justify-center min-h-[80vh]">
+            <h1 class="text-5xl font-bold text-white mb-8 text-center">🎴 Bubble 卡牌游戏</h1>
+            <div class="bg-white/10 backdrop-blur rounded-2xl p-8 max-w-md w-full">
+                <div class="mb-6">
+                    <label class="block text-white mb-2">玩家昵称</label>
+                    <input type="text" id="player-name" value="玩家" 
+                           class="w-full px-4 py-3 rounded-lg bg-white/20 text-white placeholder-white/50 border border-white/30 focus:outline-none focus:border-yellow-400">
+                </div>
+                <div class="mb-6">
+                    <label class="block text-white mb-2">游戏规则</label>
+                    <select id="rule-type" class="w-full px-4 py-3 rounded-lg bg-white/20 text-white border border-white/30 focus:outline-none focus:border-yellow-400">
+                        <option value="BankerPriority" class="text-gray-800">乙方案（庄家优先）</option>
+                        <option value="Equal" class="text-gray-800">甲方案（庄家平等）</option>
+                    </select>
+                </div>
+                <button onclick="startGame()" 
+                        class="w-full py-4 bg-gradient-to-r from-yellow-400 to-orange-500 text-white font-bold text-xl rounded-lg hover:from-yellow-500 hover:to-orange-600 transition-all">
+                    开始游戏
+                </button>
+                
+                <div class="mt-6 text-white/80 text-sm">
+                    <h3 class="font-bold mb-2">游戏规则：</h3>
+                    <ul class="list-disc list-inside space-y-1">
+                        <li>牌组：A-T × 4花色 = 40张</li>
+                        <li>Bubble：两张相同（最大）</li>
+                        <li>点数：(牌1 + 牌2) mod 10</li>
+                        <li>乙方案：平局庄家赢，闲家Bubble双倍</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- 游戏界面 -->
+        <div id="game-screen" class="hidden">
+            <!-- 顶部信息栏 -->
+            <div class="flex justify-between items-center mb-6 text-white">
+                <div class="text-2xl font-bold">🎴 Bubble</div>
+                <div id="round-info" class="text-lg">第 0 局</div>
+                <button onclick="restartGame()" class="px-4 py-2 bg-red-500 rounded-lg hover:bg-red-600">
+                    重新开始
+                </button>
+            </div>
+
+            <!-- 庄家区域 -->
+            <div id="banker-area" class="player-area banker-area mb-6">
+                <div class="flex justify-between items-center mb-4">
+                    <span class="text-white text-xl font-bold">🏠 庄家</span>
+                    <span id="banker-balance" class="text-yellow-300 text-xl font-bold">¥0</span>
+                </div>
+                <div id="banker-cards" class="flex gap-4 justify-center">
+                    <div class="card">?</div>
+                    <div class="card">?</div>
+                </div>
+                <div id="banker-result" class="text-center text-white text-xl mt-4 font-bold"></div>
+            </div>
+
+            <!-- 闲家区域 -->
+            <div class="grid grid-cols-3 gap-4 mb-6">
+                <!-- 玩家 -->
+                <div id="player-0-area" class="player-area">
+                    <div class="flex justify-between items-center mb-4">
+                        <span id="player-0-name" class="text-white font-bold">玩家</span>
+                        <span id="player-0-balance" class="text-yellow-300 font-bold">¥0</span>
+                    </div>
+                    <div id="player-0-cards" class="flex gap-2 justify-center">
+                        <div class="card">?</div>
+                        <div class="card">?</div>
+                    </div>
+                    <div id="player-0-result" class="text-center text-white mt-2"></div>
+                    <div id="player-0-payout" class="text-center text-xl font-bold mt-1"></div>
+                </div>
+                
+                <!-- AI-A -->
+                <div id="player-1-area" class="player-area">
+                    <div class="flex justify-between items-center mb-4">
+                        <span id="player-1-name" class="text-white font-bold">AI-A</span>
+                        <span id="player-1-balance" class="text-yellow-300 font-bold">¥0</span>
+                    </div>
+                    <div id="player-1-cards" class="flex gap-2 justify-center">
+                        <div class="card">?</div>
+                        <div class="card">?</div>
+                    </div>
+                    <div id="player-1-result" class="text-center text-white mt-2"></div>
+                    <div id="player-1-payout" class="text-center text-xl font-bold mt-1"></div>
+                </div>
+                
+                <!-- AI-B -->
+                <div id="player-2-area" class="player-area">
+                    <div class="flex justify-between items-center mb-4">
+                        <span id="player-2-name" class="text-white font-bold">AI-B</span>
+                        <span id="player-2-balance" class="text-yellow-300 font-bold">¥0</span>
+                    </div>
+                    <div id="player-2-cards" class="flex gap-2 justify-center">
+                        <div class="card">?</div>
+                        <div class="card">?</div>
+                    </div>
+                    <div id="player-2-result" class="text-center text-white mt-2"></div>
+                    <div id="player-2-payout" class="text-center text-xl font-bold mt-1"></div>
+                </div>
+            </div>
+
+            <!-- 下注区域 -->
+            <div id="bet-area" class="bg-white/10 backdrop-blur rounded-2xl p-6">
+                <h3 class="text-white text-xl font-bold mb-4 text-center">💰 选择下注金额</h3>
+                <div class="flex justify-center gap-4 flex-wrap mb-4">
+                    <button onclick="selectBet(5)" class="bet-button px-6 py-3 bg-blue-500 text-white rounded-lg font-bold text-lg" data-amount="5">¥5</button>
+                    <button onclick="selectBet(10)" class="bet-button px-6 py-3 bg-green-500 text-white rounded-lg font-bold text-lg" data-amount="10">¥10</button>
+                    <button onclick="selectBet(20)" class="bet-button px-6 py-3 bg-yellow-500 text-white rounded-lg font-bold text-lg" data-amount="20">¥20</button>
+                    <button onclick="selectBet(50)" class="bet-button px-6 py-3 bg-orange-500 text-white rounded-lg font-bold text-lg" data-amount="50">¥50</button>
+                    <button onclick="selectBet(100)" class="bet-button px-6 py-3 bg-red-500 text-white rounded-lg font-bold text-lg" data-amount="100">¥100</button>
+                </div>
+                <div class="text-center">
+                    <span class="text-white">当前下注: </span>
+                    <span id="current-bet" class="text-yellow-300 font-bold text-xl">¥0</span>
+                </div>
+                <div class="flex justify-center mt-4">
+                    <button onclick="deal()" id="deal-button" 
+                            class="px-8 py-4 bg-gradient-to-r from-purple-500 to-pink-500 text-white font-bold text-xl rounded-lg hover:from-purple-600 hover:to-pink-600 disabled:opacity-50 disabled:cursor-not-allowed">
+                        🎴 发牌
+                    </button>
+                </div>
+            </div>
+
+            <!-- 消息区域 -->
+            <div id="message-area" class="mt-4 text-center text-white text-lg"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentBet = 0;
+        let gameState = null;
+
+        async function startGame() {
+            const playerName = document.getElementById('player-name').value || '玩家';
+            const ruleType = document.getElementById('rule-type').value;
+
+            const response = await fetch('/api/game/create', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ player_name: playerName, rule_type: ruleType })
+            });
+
+            const result = await response.json();
+            if (result.success) {
+                gameState = result.data;
+                document.getElementById('start-screen').classList.add('hidden');
+                document.getElementById('game-screen').classList.remove('hidden');
+                updateUI();
+            } else {
+                alert(result.error);
+            }
+        }
+
+        function selectBet(amount) {
+            currentBet = amount;
+            document.getElementById('current-bet').textContent = '¥' + amount;
+            
+            // 更新按钮样式
+            document.querySelectorAll('.bet-button').forEach(btn => {
+                btn.classList.remove('ring-4', 'ring-yellow-400');
+                if (parseInt(btn.dataset.amount) === amount) {
+                    btn.classList.add('ring-4', 'ring-yellow-400');
+                }
+            });
+        }
+
+        async function deal() {
+            if (currentBet === 0) {
+                alert('请先选择下注金额');
+                return;
+            }
+
+            // 先下注
+            const betResponse = await fetch('/api/game/bet', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ amount: currentBet })
+            });
+
+            const betResult = await betResponse.json();
+            if (!betResult.success) {
+                alert(betResult.error);
+                return;
+            }
+
+            // 发牌
+            const dealResponse = await fetch('/api/game/deal', {
+                method: 'POST'
+            });
+
+            const dealResult = await dealResponse.json();
+            if (dealResult.success) {
+                gameState = dealResult.data;
+                updateUI();
+            } else {
+                alert(dealResult.error);
+            }
+        }
+
+        async function restartGame() {
+            const response = await fetch('/api/game/restart', { method: 'POST' });
+            const result = await response.json();
+            if (result.success) {
+                gameState = result.data;
+                currentBet = 0;
+                document.getElementById('current-bet').textContent = '¥0';
+                document.querySelectorAll('.bet-button').forEach(btn => {
+                    btn.classList.remove('ring-4', 'ring-yellow-400');
+                });
+                updateUI();
+            }
+        }
+
+        function updateUI() {
+            if (!gameState) return;
+
+            // 更新局数
+            document.getElementById('round-info').textContent = `第 ${gameState.round} 局 (靴 ${gameState.shoe_round}/5)`;
+
+            // 更新玩家信息
+            gameState.players.forEach((player, idx) => {
+                if (player.is_banker) {
+                    document.getElementById('banker-balance').textContent = '¥' + player.balance;
+                } else {
+                    const playerIdx = idx < gameState.banker_index ? idx : idx;
+                    const nameEl = document.getElementById(`player-${playerIdx}-name`);
+                    const balanceEl = document.getElementById(`player-${playerIdx}-balance`);
+                    if (nameEl) nameEl.textContent = player.name;
+                    if (balanceEl) balanceEl.textContent = '¥' + player.balance;
+                }
+            });
+
+            // 更新上一局结果
+            if (gameState.last_round) {
+                const lr = gameState.last_round;
+                
+                // 庄家牌（索引3）
+                updateCards('banker-cards', lr.cards[3]);
+                updateResult('banker-result', lr.results[3]);
+
+                // 闲家牌（索引0,1,2）
+                for (let i = 0; i < 3; i++) {
+                    updateCards(`player-${i}-cards`, lr.cards[i]);
+                    updateResult(`player-${i}-result`, lr.results[i]);
+                    
+                    const payoutEl = document.getElementById(`player-${i}-payout`);
+                    const payout = lr.payouts[i];
+                    if (payout > 0) {
+                        payoutEl.textContent = '+¥' + payout;
+                        payoutEl.className = 'text-center text-xl font-bold mt-1 text-green-400';
+                    } else if (payout < 0) {
+                        payoutEl.textContent = '¥' + payout;
+                        payoutEl.className = 'text-center text-xl font-bold mt-1 text-red-400';
+                    } else {
+                        payoutEl.textContent = '平局';
+                        payoutEl.className = 'text-center text-xl font-bold mt-1 text-gray-300';
+                    }
+                }
+
+                // 庄家输赢
+                const bankerPayout = lr.banker_payout;
+                const bankerResultEl = document.getElementById('banker-result');
+                if (bankerPayout > 0) {
+                    bankerResultEl.innerHTML += ` <span class="text-green-400">+¥${bankerPayout}</span>`;
+                } else if (bankerPayout < 0) {
+                    bankerResultEl.innerHTML += ` <span class="text-red-400">¥${bankerPayout}</span>`;
+                }
+            }
+
+            // 消息
+            document.getElementById('message-area').textContent = gameState.message;
+        }
+
+        function updateCards(containerId, cards) {
+            const container = document.getElementById(containerId);
+            const isRed = (card) => ['A', '2', '3', '4', '5'].includes(card);
+            container.innerHTML = `
+                <div class="card ${isRed(cards[0]) ? 'red' : 'black'}">${cards[0]}</div>
+                <div class="card ${isRed(cards[1]) ? 'red' : 'black'}">${cards[1]}</div>
+            `;
+        }
+
+        function updateResult(elementId, result) {
+            const el = document.getElementById(elementId);
+            if (result.type === 'Bubble') {
+                el.innerHTML = '<span class="bubble-result text-yellow-300">✨ Bubble! ✨</span>';
+            } else {
+                el.textContent = result.value + ' 点';
+            }
+        }
+
+        // 初始选择 ¥10
+        selectBet(10);
+    </script>
+</body>
+</html>

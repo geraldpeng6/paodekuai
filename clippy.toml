@@ -1,0 +1,3 @@
+# Clippy 配置
+cognitive-complexity-threshold = 30
+too-many-arguments-threshold = 8

@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>跑得快 (Pao De Kuai)</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- 登录页面 -->
+    <div id="login-container">
+        <div id="login-box">
+            <h1>🃏 跑得快</h1>
+            <input type="password" id="access-code" placeholder="输入访问码" autocomplete="off" onkeypress="if(event.key==='Enter')tryLogin()">
+            <button id="btn-login" onclick="tryLogin()">进入游戏</button>
+            <p id="login-error"></p>
+        </div>
+    </div>
+
+    <!-- 模式选择 -->
+    <div id="mode-container" style="display:none;">
+        <div id="mode-box">
+            <h2>选择游戏模式</h2>
+            <button onclick="enterSingleMode()">🤖 单人对战机器人</button>
+            <button onclick="showRoomInput()">👥 多人联机</button>
+            <div id="room-input" style="display:none;">
+                <input type="text" id="room-id" placeholder="输入房间号">
+                <input type="text" id="player-name" placeholder="你的昵称">
+                <button onclick="joinRoom()">加入房间</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 房间等待界面 -->
+    <div id="room-container" style="display:none;">
+        <div id="room-info">
+            <h2>房间: <span id="room-id-display"></span></h2>
+            <div id="room-players"></div>
+            <button id="btn-start-room" onclick="startRoomGame()" style="display:none;">开始游戏</button>
+            <p id="room-status">等待玩家加入...</p>
+        </div>
+    </div>
+
+    <div id="game-container" style="display:none;">
+        <div id="table">
+            <!-- 其他玩家 -->
+            <div class="player" id="player-1">
+                <div class="avatar">P1</div>
+                <div class="card-backs"></div>
+                <div class="card-back-count">5 张</div>
+                <div class="last-play"></div>
+            </div>
+            <div class="player" id="player-2">
+                <div class="avatar">P2</div>
+                <div class="card-backs"></div>
+                <div class="card-back-count">5 张</div>
+                <div class="last-play"></div>
+            </div>
+            <div class="player" id="player-3">
+                <div class="avatar">P3</div>
+                <div class="card-backs"></div>
+                <div class="card-back-count">5 张</div>
+                <div class="last-play"></div>
+            </div>
+
+            <!-- 中央信息 -->
+            <div id="center-info">
+                <div id="status-text">等待开始...</div>
+                <div id="bomb-info">💣 炸弹: 0</div>
+            </div>
+
+            <!-- 上家出牌 -->
+            <div id="last-played-cards"></div>
+
+            <!-- 玩家手牌 -->
+            <div id="my-hand"></div>
+
+            <!-- 牌型提示 -->
+            <div id="play-type-hint"></div>
+
+            <!-- 玩家信息 -->
+            <div id="my-info">
+                <span id="my-balance">💰 0</span>
+            </div>
+
+            <!-- 控制区 -->
+            <div id="controls">
+                <button id="btn-start" onclick="startGame()">开始新游戏</button>
+                <div id="game-controls" style="display: none;">
+                    <button onclick="hintPlay()" class="btn-hint">💡 提示</button>
+                    <button onclick="playTurn()" class="btn-play btn-action" disabled>出牌</button>
+                    <button onclick="passTurn()" class="btn-pass">不出</button>
+                </div>
+                <div id="strategy-select" style="display: none;">
+                    <label>托管策略:</label>
+                    <select id="strategy-dropdown" onchange="setStrategy()">
+                        <option value="manual">手动</option>
+                        <option value="standard">标准型</option>
+                        <option value="aggressive">激进型</option>
+                        <option value="bomblover">贪婪型</option>
+                        <option value="strategist">策略型</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 动画层 -->
+            <div id="animation-layer"></div>
+            <div id="bomb-effect" class="hidden"></div>
+            <div id="victory-effect" class="hidden"></div>
+
+            <!-- 快捷键提示 -->
+            <div id="shortcuts-hint">
+                <span>⌨️ 空格:出牌 | P:不出 | H:提示 | C:清除</span>
+            </div>
+
+            <!-- 表情栏 -->
+            <div id="emoji-bar">
+                <button onclick="sendEmoji('👍')">👍</button>
+                <button onclick="sendEmoji('👎')">👎</button>
+                <button onclick="sendEmoji('😂')">😂</button>
+                <button onclick="sendEmoji('😱')">😱</button>
+                <button onclick="sendEmoji('😎')">😎</button>
+                <button onclick="sendEmoji('🔥')">🔥</button>
+                <button onclick="sendEmoji('🎉')">🎉</button>
+                <button onclick="sendEmoji('💩')">💩</button>
+            </div>
+
+            <!-- 顶部工具栏 -->
+            <div id="top-toolbar">
+                <button onclick="toggleStats()" title="统计">📊</button>
+                <button onclick="toggleSettings()" title="设置">⚙️</button>
+                <button onclick="toggleAchievements()" title="成就">🏆</button>
+            </div>
+
+            <!-- 统计面板 -->
+            <div id="stats-panel" class="side-panel hidden">
+                <h3>📊 游戏统计</h3>
+                <div class="stat-row"><span>总局数</span><span id="stat-total">0</span></div>
+                <div class="stat-row"><span>胜利</span><span id="stat-wins">0</span></div>
+                <div class="stat-row"><span>胜率</span><span id="stat-winrate">0%</span></div>
+                <div class="stat-row"><span>当前连胜</span><span id="stat-streak">0</span></div>
+                <div class="stat-row"><span>炸弹使用</span><span id="stat-bombs">0</span></div>
+                <div class="stat-row"><span>顺子打出</span><span id="stat-straights">0</span></div>
+                <button onclick="resetStats()" class="btn-danger">重置统计</button>
+            </div>
+
+            <!-- 设置面板 -->
+            <div id="settings-panel" class="side-panel hidden">
+                <h3>⚙️ 设置</h3>
+                <div class="setting-row">
+                    <label>AI 难度</label>
+                    <select id="difficulty-select" onchange="setDifficulty()">
+                        <option value="easy">简单</option>
+                        <option value="normal" selected>普通</option>
+                        <option value="hard">困难</option>
+                    </select>
+                </div>
+                <div class="setting-row">
+                    <label>出牌倒计时</label>
+                    <select id="timer-select" onchange="setTimer()">
+                        <option value="0">关闭</option>
+                        <option value="15">15秒</option>
+                        <option value="30" selected>30秒</option>
+                        <option value="60">60秒</option>
+                    </select>
+                </div>
+                <div class="setting-row">
+                    <label>音效</label>
+                    <input type="checkbox" id="sound-toggle" checked onchange="toggleSound()">
+                </div>
+                <div class="setting-row">
+                    <label>动画</label>
+                    <input type="checkbox" id="animation-toggle" checked onchange="toggleAnimation()">
+                </div>
+            </div>
+
+            <!-- 成就面板 -->
+            <div id="achievements-panel" class="side-panel hidden">
+                <h3>🏆 成就</h3>
+                <div id="achievements-list"></div>
+            </div>
+
+            <!-- 倒计时 -->
+            <div id="countdown-timer" class="hidden">
+                <div id="countdown-bar"></div>
+                <span id="countdown-text">30</span>
+            </div>
+
+            <!-- 成就弹窗 -->
+            <div id="achievement-popup" class="hidden"></div>
+
+            <!-- 连胜显示 -->
+            <div id="win-streak" class="hidden"></div>
+
+            <!-- 浮动表情 -->
+            <div id="floating-emoji"></div>
+        </div>
+    </div>
+
+    <!-- 音效 -->
+    <audio id="sound-play" src="data:audio/wav;base64,UklGRl9vT19teleWQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YU"></audio>
+    <audio id="sound-bomb" src="data:audio/wav;base64,UklGRl9vT19teleWQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YU"></audio>
+    <audio id="sound-win" src="data:audio/wav;base64,UklGRl9vT19teleWQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YU"></audio>
+
+    <script src="app.js"></script>
+</body>
+</html>
